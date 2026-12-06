@@ -1,0 +1,30 @@
+name: Top 5 Pronostics du Jour
+on:
+  schedule:
+    # Exécution toutes les 30 minutes (capture les variations et les matchs avant coup d'envoi)
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  top5:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Calculer le Top 5 et détecter les variations anormales
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python top5_jour.py
+      - name: Sauvegarder top5.json et etat_jour.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add top5.json etat_jour.json
+          git diff --staged --quiet || git commit -m "Mise à jour Top 5 pronostics"
+          git push
