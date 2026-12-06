@@ -1,9 +1,123 @@
-Prédiction par Variation de Cotes
-Entrez les cotes d'ouverture (initiales) et actuelles du match :
-Ouverture 1
-Ouverture N
-Ouverture 2
-Actuelle 1
-Actuelle N
-Actuelle 2
-Calculer les probabilités historiques
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analyseur de Variations de Cotes</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 650px; margin: 40px auto; padding: 0 20px; background: #f4f6f8; color: #1f2937; }
+    .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    input { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
+    button { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1rem; }
+    button:hover { background: #1d4ed8; }
+    .res-box { display: flex; justify-content: space-between; text-align: center; margin-top: 16px; }
+    .stat { background: #eff6ff; padding: 12px; border-radius: 8px; width: 30%; }
+    .stat strong { display: block; font-size: 1.4rem; color: #1e40af; }
+    .warn { background: #fef3c7; color: #92400e; padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 12px; }
+    .err { color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Prédiction par Variation de Cotes</h2>
+    <p>Entrez les cotes d'ouverture (initiales) et actuelles du match :</p>
+    
+    <div class="grid">
+      <div><label>Ouverture 1</label><input type="number" step="0.01" min="1.01" id="o1" placeholder="ex: 1.90"></div>
+      <div><label>Ouverture N</label><input type="number" step="0.01" min="1.01" id="on" placeholder="ex: 3.40"></div>
+      <div><label>Ouverture 2</label><input type="number" step="0.01" min="1.01" id="o2" placeholder="ex: 4.10"></div>
+    </div>
+
+    <div class="grid">
+      <div><label>Actuelle 1</label><input type="number" step="0.01" min="1.01" id="c1" placeholder="ex: 1.72"></div>
+      <div><label>Actuelle N</label><input type="number" step="0.01" min="1.01" id="cn" placeholder="ex: 3.60"></div>
+      <div><label>Actuelle 2</label><input type="number" step="0.01" min="1.01" id="c2" placeholder="ex: 4.80"></div>
+    </div>
+
+    <button onclick="analyser()">Calculer les probabilités historiques</button>
+  </div>
+
+  <div class="card" id="resultat" style="display:none;"></div>
+
+  <script>
+    let modele = [];
+    let erreurChargement = false;
+
+    fetch('model_data.json')
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(data => { modele = data; })
+      .catch(() => { erreurChargement = true; });
+
+    function catAmp(diff) {
+      if (diff >= 3.0) return "Forte Baisse";
+      if (diff > 0.5) return "Légère Baisse";
+      if (diff <= -3.0) return "Forte Hausse";
+      if (diff < -0.5) return "Légère Hausse";
+      return "Stable";
+    }
+
+    function catTranche(cote) {
+      if (cote < 1.50) return "1.00-1.50";
+      if (cote < 2.00) return "1.50-2.00";
+      if (cote < 2.80) return "2.00-2.80";
+      if (cote < 4.00) return "2.80-4.00";
+      return "4.00+";
+    }
+
+    function analyser() {
+      const box = document.getElementById('resultat');
+      box.style.display = 'block';
+
+      if (erreurChargement || !modele.length) {
+        box.innerHTML = `<p class="err">Impossible de charger model_data.json. Vérifiez que le fichier est bien présent à côté de index.html (via un serveur web ou GitHub Pages).</p>`;
+        return;
+      }
+
+      const o1 = parseFloat(document.getElementById('o1').value);
+      const o2 = parseFloat(document.getElementById('o2').value);
+      const c1 = parseFloat(document.getElementById('c1').value);
+      const c2 = parseFloat(document.getElementById('c2').value);
+
+      if (!o1 || !o2 || !c1 || !c2 || o1 <= 1 || o2 <= 1 || c1 <= 1 || c2 <= 1) {
+        box.innerHTML = `<p class="err">Veuillez saisir des cotes valides (supérieures à 1.00) pour les issues 1 et 2.</p>`;
+        return;
+      }
+
+      const diff1 = ((1 / c1) - (1 / o1)) * 100;
+      const diff2 = ((1 / c2) - (1 / o2)) * 100;
+
+      const tranche = catTranche(c1);
+      const amp1 = catAmp(diff1);
+      const amp2 = catAmp(diff2);
+
+      const profil = modele.find(m => m.Tranche_1 === tranche && m.Amp_1 === amp1 && m.Amp_2 === amp2);
+
+      if (!profil) {
+        box.innerHTML = `<p>Aucune donnée historique suffisante pour ce profil (${tranche} | 1: ${amp1} | 2: ${amp2}).</p>`;
+        return;
+      }
+
+      const alerteEchantillon = profil.matchs < 30
+        ? `<div class="warn">Échantillon faible (${profil.matchs} matchs) : interpréter avec prudence.</div>`
+        : '';
+
+      box.innerHTML = `
+        <h3>Profil détecté (${profil.matchs} matchs historiques)</h3>
+        ${alerteEchantillon}
+        <p><strong>Tranche cote 1 :</strong> ${tranche} | <strong>Cote 1 :</strong> ${amp1} (${diff1 > 0 ? '+' : ''}${diff1.toFixed(1)} pts) | <strong>Cote 2 :</strong> ${amp2} (${diff2 > 0 ? '+' : ''}${diff2.toFixed(1)} pts)</p>
+        <div class="res-box">
+          <div class="stat"><span>Victoire 1</span><strong>${profil.prob_1}%</strong><small>Cote moy: ${profil.cote_1}</small></div>
+          <div class="stat"><span>Match Nul</span><strong>${profil.prob_n}%</strong><small>Cote moy: ${profil.cote_n}</small></div>
+          <div class="stat"><span>Victoire 2</span><strong>${profil.prob_2}%</strong><small>Cote moy: ${profil.cote_2}</small></div>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>
+
