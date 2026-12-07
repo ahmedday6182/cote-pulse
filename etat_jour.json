@@ -10,18 +10,18 @@
       "bookmaker": "Pinnacle"
     },
     "prev": {
-      "1": 2.24,
-      "N": 3.47,
-      "2": 3.37,
-      "bookmaker": "Pinnacle"
-    },
-    "last": {
       "1": 2.31,
       "N": 3.43,
       "2": 3.26,
       "bookmaker": "Pinnacle"
     },
-    "updated_at": "2026-12-07T01:25:10.462526+00:00"
+    "last": {
+      "1": 2.34,
+      "N": 3.39,
+      "2": 3.25,
+      "bookmaker": "Pinnacle"
+    },
+    "updated_at": "2026-12-07T10:19:03.896783+00:00"
   },
   "dce7c3c907eb304c1884dc9f87ecda2f": {
     "match": "Sevilla vs Málaga",
@@ -41,11 +41,11 @@
     },
     "last": {
       "1": 1.47,
-      "N": 4.64,
-      "2": 7.34,
+      "N": 4.55,
+      "2": 7.46,
       "bookmaker": "Pinnacle"
     },
-    "updated_at": "2026-12-07T01:25:10.462526+00:00"
+    "updated_at": "2026-12-07T10:19:03.896783+00:00"
   },
   "e14f8c52d44db0f33abb0c108145fb09": {
     "match": "Fiorentina vs Cagliari",
@@ -64,11 +64,11 @@
       "bookmaker": "Pinnacle"
     },
     "last": {
-      "1": 1.72,
-      "N": 4.02,
-      "2": 4.89,
+      "1": 1.77,
+      "N": 3.9,
+      "2": 4.73,
       "bookmaker": "Pinnacle"
     },
-    "updated_at": "2026-12-07T01:25:10.462526+00:00"
+    "updated_at": "2026-12-07T10:19:03.896783+00:00"
   }
 }

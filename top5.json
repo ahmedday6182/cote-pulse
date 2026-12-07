@@ -1,12 +1,12 @@
 {
-  "genere_le_utc": "2026-12-07T01:25:10.462526+00:00",
+  "genere_le_utc": "2026-12-07T10:19:03.896783+00:00",
   "nb_matchs_suivis": 3,
   "top5": [
     {
       "match": "Sevilla vs Málaga",
       "ligue": "La Liga - Spain",
       "coup_envoi_utc": "2026-12-07T20:00:00Z",
-      "minutes_avant_match": 1115,
+      "minutes_avant_match": 581,
       "pari_conseille": "Victoire 1",
       "cote_actuelle": 1.47,
       "cote_ouverture": 1.47,
@@ -19,36 +19,36 @@
       "score": 13.19
     },
     {
-      "match": "Fiorentina vs Cagliari",
-      "ligue": "Serie A - Italy",
-      "coup_envoi_utc": "2026-12-07T19:45:00Z",
-      "minutes_avant_match": 1100,
-      "pari_conseille": "Victoire 1",
-      "cote_actuelle": 1.72,
-      "cote_ouverture": 1.72,
-      "prob_historique": 58.7,
-      "ev_pct": 1.0,
-      "matchs_historiques": 363,
-      "profil": "1.50-2.00 | 1:Stable | 2:Stable",
-      "variation_anormale": false,
-      "details_anomalies": [],
-      "score": 0.96
-    },
-    {
       "match": "Venezia vs Sassuolo",
       "ligue": "Serie A - Italy",
       "coup_envoi_utc": "2026-12-07T17:30:00Z",
-      "minutes_avant_match": 965,
+      "minutes_avant_match": 431,
       "pari_conseille": "Victoire 1",
-      "cote_actuelle": 2.31,
+      "cote_actuelle": 2.34,
       "cote_ouverture": 2.24,
       "prob_historique": 43.7,
-      "ev_pct": 0.9,
+      "ev_pct": 2.3,
       "matchs_historiques": 1402,
       "profil": "2.00-2.80 | 1:Légère Hausse | 2:Légère Baisse",
       "variation_anormale": false,
       "details_anomalies": [],
-      "score": 0.95
+      "score": 2.26
+    },
+    {
+      "match": "Fiorentina vs Cagliari",
+      "ligue": "Serie A - Italy",
+      "coup_envoi_utc": "2026-12-07T19:45:00Z",
+      "minutes_avant_match": 566,
+      "pari_conseille": "Victoire 1",
+      "cote_actuelle": 1.77,
+      "cote_ouverture": 1.72,
+      "prob_historique": 57.6,
+      "ev_pct": 2.0,
+      "matchs_historiques": 806,
+      "profil": "1.50-2.00 | 1:Légère Hausse | 2:Légère Baisse",
+      "variation_anormale": false,
+      "details_anomalies": [],
+      "score": 1.95
     }
   ]
 }
