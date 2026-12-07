@@ -6,142 +6,47 @@
   <title>Analyseur de Variations de Cotes</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 740px; margin: 40px auto; padding: 0 20px; background: #f4f6f8; color: #1f2937; }
-    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
-    .tab-btn { flex: 1; padding: 12px; background: #e5e7eb; color: #374151; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.95rem; }
-    .tab-btn.active { background: #2563eb; color: white; }
-    .section { display: none; }
-    .section.active { display: block; }
     .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-    .gh-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
-    .gh-bar input { flex: 1; min-width: 220px; }
     label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
     input { width: 100%; padding: 9px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
     .action-btn { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1rem; }
     .action-btn:hover { background: #1d4ed8; }
-    .btn-gh { padding: 10px 16px; background: #059669; color: white; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
-    .btn-gh:hover:not(:disabled) { background: #047857; }
-    .btn-gh:disabled { background: #6b7280; cursor: not-allowed; }
-    .btn-reload { padding: 10px 14px; background: #e5e7eb; color: #1f2937; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-    .btn-reload:hover { background: #d1d5db; }
-    .spinner { display: inline-block; width: 16px; height: 16px; border: 2.5px solid rgba(255,255,255,0.35); border-top-color: #ffffff; border-radius: 50%; animation: spin 0.8s linear infinite; }
-    .spinner-dark { display: inline-block; width: 16px; height: 16px; border: 2.5px solid #cbd5e1; border-top-color: #2563eb; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 6px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .status-box { display: none; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 14px; font-weight: 500; }
-    .status-box.show { display: flex; }
-    .status-box.err-box { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
     .res-box { display: flex; justify-content: space-between; text-align: center; margin-top: 16px; }
     .stat { background: #eff6ff; padding: 12px; border-radius: 8px; width: 30%; }
     .stat strong { display: block; font-size: 1.4rem; color: #1e40af; }
     .err { color: #b91c1c; font-weight: 600; }
-    .pick { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #fafafa; }
-    .pick-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .pick-title { font-weight: 700; font-size: 1.05rem; color: #111827; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
-    .badge-pick { background: #dbeafe; color: #1e40af; }
-    .badge-ev { background: #dcfce7; color: #166534; }
-    .badge-anom { background: #fee2e2; color: #991b1b; }
-    .pick-meta { font-size: 0.85rem; color: #4b5563; margin-top: 6px; line-height: 1.5; }
-    .anom-list { margin-top: 6px; font-size: 0.82rem; color: #991b1b; font-weight: 600; }
-    .muted { font-size: 0.82rem; color: #6b7280; }
-    .bt-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; color: #334155; margin-bottom: 14px; }
+    .bt-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; color: #334155; margin-bottom: 16px; }
   </style>
 </head>
 <body>
 
-  <div class="tabs">
-    <button class="tab-btn active" onclick="ouvrirOnglet('sec-top5', this)">Top 5 du Jour</button>
-    <button class="tab-btn" onclick="ouvrirOnglet('sec-calc', this)">Calculateur Manuel</button>
-  </div>
-
-  <!-- SECTION 1 : TOP 5 VIA GITHUB ACTIONS -->
-  <div id="sec-top5" class="section active">
-    <div class="card">
-      <h2>Top 5 Pronostics du Jour</h2>
-      <p class="muted">Déclenche le workflow GitHub Actions à la demande (votre clé The Odds API reste sécurisée dans GitHub Secrets). Le token GitHub est mémorisé uniquement dans votre navigateur.</p>
-
-      <div class="gh-bar">
-        <input type="password" id="gh-token-input" placeholder="Token GitHub (Actions: Read & Write)...">
-        <button class="btn-gh" id="btn-trigger-gh" onclick="declencherWorkflowTop5()">
-          <span id="btn-gh-icon"></span>
-          <span id="btn-gh-text">Actualiser via GitHub Actions</span>
-        </button>
-        <button class="btn-reload" onclick="chargerTop5Json()" title="Relire top5.json">↻ Relire</button>
-      </div>
-
-      <div id="gh-status-box" class="status-box"></div>
-      <div id="bt-container"></div>
-      <div id="top5-contenu"><p class="muted"><span class="spinner-dark"></span>Chargement des derniers pronostics enregistrés...</p></div>
-    </div>
-  </div>
-
-  <!-- SECTION 2 : CALCULATEUR MANUEL -->
-  <div id="sec-calc" class="section">
-    <div class="card">
-      <h2>Prédiction par Variation de Cotes</h2>
-      <p>Entrez les cotes d'ouverture (initiales) et actuelles du match :</p>
-      
-      <div class="grid">
-        <div><label>Ouverture 1</label><input type="number" step="0.01" min="1.01" id="o1" placeholder="ex: 1.90"></div>
-        <div><label>Ouverture N</label><input type="number" step="0.01" min="1.01" id="on" placeholder="ex: 3.40"></div>
-        <div><label>Ouverture 2</label><input type="number" step="0.01" min="1.01" id="o2" placeholder="ex: 4.10"></div>
-      </div>
-
-      <div class="grid">
-        <div><label>Actuelle 1</label><input type="number" step="0.01" min="1.01" id="c1" placeholder="ex: 1.72"></div>
-        <div><label>Actuelle N</label><input type="number" step="0.01" min="1.01" id="cn" placeholder="ex: 3.60"></div>
-        <div><label>Actuelle 2</label><input type="number" step="0.01" min="1.01" id="c2" placeholder="ex: 4.80"></div>
-      </div>
-
-      <button class="action-btn" onclick="analyser()">Calculer les probabilités historiques</button>
+  <div class="card">
+    <h2>Prédiction par Variation de Cotes</h2>
+    <div id="bt-container"></div>
+    <p>Entrez les cotes d'ouverture (initiales) et actuelles du match :</p>
+    
+    <div class="grid">
+      <div><label>Ouverture 1</label><input type="number" step="0.01" min="1.01" id="o1" placeholder="ex: 1.90"></div>
+      <div><label>Ouverture N</label><input type="number" step="0.01" min="1.01" id="on" placeholder="ex: 3.40"></div>
+      <div><label>Ouverture 2</label><input type="number" step="0.01" min="1.01" id="o2" placeholder="ex: 4.10"></div>
     </div>
 
-    <div class="card" id="resultat" style="display:none;"></div>
+    <div class="grid">
+      <div><label>Actuelle 1</label><input type="number" step="0.01" min="1.01" id="c1" placeholder="ex: 1.72"></div>
+      <div><label>Actuelle N</label><input type="number" step="0.01" min="1.01" id="cn" placeholder="ex: 3.60"></div>
+      <div><label>Actuelle 2</label><input type="number" step="0.01" min="1.01" id="c2" placeholder="ex: 4.80"></div>
+    </div>
+
+    <button class="action-btn" onclick="analyser()">Calculer les probabilités historiques</button>
   </div>
+
+  <div class="card" id="resultat" style="display:none;"></div>
 
   <script>
-    // Paramètres de votre dépôt GitHub
-    const GITHUB_OWNER = "ahmedday6182";
-    const GITHUB_REPO = "cote-pulse";
-    const WORKFLOW_FILE = "top5_jour.yml";
-    const GITHUB_BRANCH = "main";
-
     let payloadModele = null;
     let erreurChargement = false;
-    let derniereGenerationUtc = null;
 
-    document.getElementById("gh-token-input").value = localStorage.getItem("gh_actions_token") || "";
-
-    function ouvrirOnglet(sectionId, btn) {
-      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById(sectionId).classList.add('active');
-      btn.classList.add('active');
-    }
-
-    function afficherStatut(html, isErr = false, show = true) {
-      const box = document.getElementById('gh-status-box');
-      if (!show) {
-        box.classList.remove('show', 'err-box');
-        box.innerHTML = "";
-        return;
-      }
-      box.innerHTML = html;
-      box.classList.add('show');
-      if (isErr) box.classList.add('err-box');
-      else box.classList.remove('err-box');
-    }
-
-    function setEtatBouton(enCours, label = "Actualiser via GitHub Actions") {
-      const btn = document.getElementById('btn-trigger-gh');
-      const icon = document.getElementById('btn-gh-icon');
-      const text = document.getElementById('btn-gh-text');
-      btn.disabled = enCours;
-      icon.innerHTML = enCours ? `<span class="spinner"></span>` : "";
-      text.textContent = label;
-    }
-
-    // Chargement initial du modèle continu et du dernier top5.json (0 crédit API)
     fetch('model_data.json?t=' + Date.now())
       .then(r => {
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -156,136 +61,6 @@
         }
       })
       .catch(() => { erreurChargement = true; });
-
-    function chargerTop5Json() {
-      return fetch('top5.json?t=' + Date.now())
-        .then(r => {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.json();
-        })
-        .then(data => {
-          derniereGenerationUtc = data.genere_le_utc || null;
-          afficherTop5(data);
-          return data;
-        })
-        .catch(() => {
-          document.getElementById('top5-contenu').innerHTML =
-            `<p class="muted">Aucun fichier <code>top5.json</code> disponible pour le moment. Cliquez sur « Actualiser via GitHub Actions » pour le générer.</p>`;
-          return null;
-        });
-    }
-
-    chargerTop5Json();
-
-    async function declencherWorkflowTop5() {
-      const token = document.getElementById('gh-token-input').value.trim();
-
-      if (GITHUB_OWNER === "TON_USER_GITHUB" || GITHUB_REPO === "TON_REPO_GITHUB") {
-        afficherStatut("Configurez GITHUB_OWNER et GITHUB_REPO en haut du script dans index.html.", true);
-        return;
-      }
-
-      if (!token) {
-        afficherStatut("Veuillez coller votre token GitHub (Fine-grained PAT avec Actions: Read & Write).", true);
-        return;
-      }
-
-      localStorage.setItem("gh_actions_token", token);
-      const ancienneMaj = derniereGenerationUtc;
-
-      setEtatBouton(true, "Envoi à GitHub...");
-      afficherStatut(`<span class="spinner-dark"></span>Déclenchement du workflow GitHub Actions en cours...`);
-
-      try {
-        const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${WORKFLOW_FILE}/dispatches`;
-        const resp = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Accept": "application/vnd.github+json",
-            "Authorization": `Bearer ${token}`,
-            "X-GitHub-Api-Version": "2022-11-28"
-          },
-          body: JSON.stringify({ ref: GITHUB_BRANCH })
-        });
-
-        if (resp.status !== 204) {
-          const err = await resp.json().catch(() => ({}));
-          throw new Error(`HTTP ${resp.status} — ${err.message || "vérifiez le token, la branche et le nom du fichier workflow"}`);
-        }
-
-        // Attente active avec vérification régulière de top5.json (max ~60s)
-        setEtatBouton(true, "Exécution en cours...");
-        let misAJour = false;
-        for (let essai = 1; essai <= 12; essai++) {
-          const secondes = essai * 5;
-          afficherStatut(`<span class="spinner-dark"></span>Workflow lancé ! Récupération des cotes sur GitHub Actions en cours... (${secondes}s)`);
-          await new Promise(r => setTimeout(r, 5000));
-
-          const data = await chargerTop5Json();
-          if (data && data.genere_le_utc && data.genere_le_utc !== ancienneMaj) {
-            misAJour = true;
-            break;
-          }
-        }
-
-        if (misAJour) {
-          afficherStatut("Mise à jour terminée ! Les nouveaux pronostics sont affichés ci-dessous.");
-        } else {
-          afficherStatut("Workflow exécuté. Si GitHub Pages met quelques secondes de plus à publier, cliquez sur « ↻ Relire ».");
-        }
-      } catch (e) {
-        afficherStatut(`Erreur : ${e.message}`, true);
-      } finally {
-        setEtatBouton(false);
-      }
-    }
-
-    function afficherTop5(data) {
-      const container = document.getElementById('top5-contenu');
-      const picks = data.top5 || [];
-      const maj = data.genere_le_utc ? new Date(data.genere_le_utc).toLocaleString('fr-FR') : 'inconnue';
-
-      if (!picks.length) {
-        container.innerHTML = `<p class="muted">Dernière mise à jour : ${maj} (${data.nb_matchs_suivis || 0} matchs suivis) — Aucune opportunité à value positive détectée actuellement.</p>`;
-        return;
-      }
-
-      const itemsHtml = picks.map((p, idx) => {
-        const badgeAnom = p.variation_anormale
-          ? `<span class="badge badge-anom">⚠️ Variation anormale</span>`
-          : '';
-        const detailsAnom = (p.details_anomalies && p.details_anomalies.length)
-          ? `<div class="anom-list">Mouvement détecté : ${p.details_anomalies.join(' | ')}</div>`
-          : '';
-        const heureMatch = p.coup_envoi_utc
-          ? new Date(p.coup_envoi_utc).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-          : '';
-
-        return `
-          <div class="pick">
-            <div class="pick-header">
-              <span class="pick-title">#${idx + 1} ${p.match}</span>
-              <div>
-                <span class="badge badge-pick">${p.pari_conseille} @ ${p.cote_actuelle}</span>
-                <span class="badge badge-ev">EV +${p.ev_pct}%</span>
-                ${badgeAnom}
-              </div>
-            </div>
-            <div class="pick-meta">
-              <strong>${p.ligue}</strong> • Coup d'envoi : ${heureMatch} (dans ${p.minutes_avant_match} min)<br>
-              Ouverture : ${p.cote_ouverture} → Actuelle : ${p.cote_actuelle} | Proba modèle : <strong>${p.prob_historique}%</strong><br>
-              ${p.profil}
-            </div>
-            ${detailsAnom}
-          </div>
-        `;
-      }).join('');
-
-      container.innerHTML = `
-        <p class="muted">Dernière mise à jour : ${maj} (${data.nb_matchs_suivis || 0} matchs suivis)</p>
-        ${itemsHtml}
-      `;
-    }
 
     function predireContinu(o1, on, o2, c1, cn, c2, params) {
       const inv1 = 1 / c1, invn = 1 / cn, inv2 = 1 / c2;
