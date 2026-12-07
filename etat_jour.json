@@ -1,76 +1,4 @@
 {
-  "2c07c0c3ca22cd045e140f4054b91323": {
-    "match": "Marseille vs Nice",
-    "sport": "Ligue 1 - France",
-    "commence_time": "2026-12-06T19:45:00Z",
-    "open": {
-      "1": 2.12,
-      "N": 3.66,
-      "2": 3.55,
-      "bookmaker": "Pinnacle"
-    },
-    "prev": {
-      "1": 2.12,
-      "N": 3.66,
-      "2": 3.55,
-      "bookmaker": "Pinnacle"
-    },
-    "last": {
-      "1": 2.08,
-      "N": 3.71,
-      "2": 3.65,
-      "bookmaker": "Pinnacle"
-    },
-    "updated_at": "2026-12-06T19:10:35.883536+00:00"
-  },
-  "24d5861f7f820bd4e070deaaa063fac9": {
-    "match": "Atlético Madrid vs Real Betis",
-    "sport": "La Liga - Spain",
-    "commence_time": "2026-12-06T20:00:00Z",
-    "open": {
-      "1": 1.51,
-      "N": 4.58,
-      "2": 6.67,
-      "bookmaker": "Pinnacle"
-    },
-    "prev": {
-      "1": 1.51,
-      "N": 4.58,
-      "2": 6.67,
-      "bookmaker": "Pinnacle"
-    },
-    "last": {
-      "1": 1.57,
-      "N": 4.4,
-      "2": 6.0,
-      "bookmaker": "Pinnacle"
-    },
-    "updated_at": "2026-12-06T19:10:35.883536+00:00"
-  },
-  "c392b1fa1b32963c5daf3a415a0dfc2a": {
-    "match": "AC Milan vs Parma",
-    "sport": "Serie A - Italy",
-    "commence_time": "2026-12-06T19:45:00Z",
-    "open": {
-      "1": 1.27,
-      "N": 6.25,
-      "2": 11.74,
-      "bookmaker": "Pinnacle"
-    },
-    "prev": {
-      "1": 1.27,
-      "N": 6.25,
-      "2": 11.74,
-      "bookmaker": "Pinnacle"
-    },
-    "last": {
-      "1": 1.26,
-      "N": 6.25,
-      "2": 12.5,
-      "bookmaker": "Pinnacle"
-    },
-    "updated_at": "2026-12-06T19:10:35.883536+00:00"
-  },
   "b179b898dfd55412a2e75dfe42752adc": {
     "match": "Venezia vs Sassuolo",
     "sport": "Serie A - Italy",
@@ -88,11 +16,59 @@
       "bookmaker": "Pinnacle"
     },
     "last": {
-      "1": 2.24,
-      "N": 3.47,
-      "2": 3.37,
+      "1": 2.31,
+      "N": 3.43,
+      "2": 3.26,
       "bookmaker": "Pinnacle"
     },
-    "updated_at": "2026-12-06T19:10:35.883536+00:00"
+    "updated_at": "2026-12-07T01:25:10.462526+00:00"
+  },
+  "dce7c3c907eb304c1884dc9f87ecda2f": {
+    "match": "Sevilla vs Málaga",
+    "sport": "La Liga - Spain",
+    "commence_time": "2026-12-07T20:00:00Z",
+    "open": {
+      "1": 1.47,
+      "N": 4.64,
+      "2": 7.34,
+      "bookmaker": "Pinnacle"
+    },
+    "prev": {
+      "1": 1.47,
+      "N": 4.64,
+      "2": 7.34,
+      "bookmaker": "Pinnacle"
+    },
+    "last": {
+      "1": 1.47,
+      "N": 4.64,
+      "2": 7.34,
+      "bookmaker": "Pinnacle"
+    },
+    "updated_at": "2026-12-07T01:25:10.462526+00:00"
+  },
+  "e14f8c52d44db0f33abb0c108145fb09": {
+    "match": "Fiorentina vs Cagliari",
+    "sport": "Serie A - Italy",
+    "commence_time": "2026-12-07T19:45:00Z",
+    "open": {
+      "1": 1.72,
+      "N": 4.02,
+      "2": 4.89,
+      "bookmaker": "Pinnacle"
+    },
+    "prev": {
+      "1": 1.72,
+      "N": 4.02,
+      "2": 4.89,
+      "bookmaker": "Pinnacle"
+    },
+    "last": {
+      "1": 1.72,
+      "N": 4.02,
+      "2": 4.89,
+      "bookmaker": "Pinnacle"
+    },
+    "updated_at": "2026-12-07T01:25:10.462526+00:00"
   }
 }
