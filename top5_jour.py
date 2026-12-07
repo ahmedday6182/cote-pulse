@@ -1,12 +1,11 @@
 import os
 import json
+import math
 import requests
 from datetime import datetime, timezone, timedelta
 
-# Clé API à stocker dans GitHub Secrets sous le nom ODDS_API_KEY
 API_KEY = os.environ.get("ODDS_API_KEY", "").strip()
 
-# Championnats correspondant à ton modèle historique (F1, E0, SP1, I1, D1)
 SPORTS = [
     "soccer_france_ligue_one",
     "soccer_epl",
@@ -19,34 +18,11 @@ ETAT_FILE = "etat_jour.json"
 MODEL_FILE = "model_data.json"
 TOP5_FILE = "top5.json"
 
-# Seuils configurables
-SEUIL_VARIATION_ANORMALE = 4.0  # Écart >= 4.0 pts de proba implicite (ouverture -> actuel ou récent)
-SEUIL_CHOC_RAPIDE = 2.5         # Écart >= 2.5 pts entre deux relevés consécutifs
-MIN_MATCHS_HISTORIQUES = 20     # Fiabilité minimale de l'échantillon historique
-
-
-def cat_amp(diff):
-    if diff >= 3.0:
-        return "Forte Baisse"
-    if diff > 0.5:
-        return "Légère Baisse"
-    if diff <= -3.0:
-        return "Forte Hausse"
-    if diff < -0.5:
-        return "Légère Hausse"
-    return "Stable"
-
-
-def cat_tranche(cote):
-    if cote < 1.50:
-        return "1.00-1.50"
-    if cote < 2.00:
-        return "1.50-2.00"
-    if cote < 2.80:
-        return "2.00-2.80"
-    if cote < 4.00:
-        return "2.80-4.00"
-    return "4.00+"
+SEUIL_VARIATION_ANORMALE = 4.0
+SEUIL_CHOC_RAPIDE = 2.5
+SEUIL_PROBA_1_OU_2 = 38.0
+SEUIL_PROBA_NUL = 28.0
+SEUIL_EV_MIN_PCT = 1.5
 
 
 def charger_json(path, default):
@@ -59,6 +35,40 @@ def charger_json(path, default):
     return default
 
 
+def predire_probas_continues(c1_o, cn_o, c2_o, c1, cn, c2, params):
+    inv1, invn, inv2 = 1.0 / c1, 1.0 / cn, 1.0 / c2
+    somme = inv1 + invn + inv2
+    p1_c, pn_c, p2_c = inv1 / somme, invn / somme, inv2 / somme
+
+    diff1 = ((1.0 / c1) - (1.0 / c1_o)) * 100.0
+    diffn = ((1.0 / cn) - (1.0 / cn_o)) * 100.0
+    diff2 = ((1.0 / c2) - (1.0 / c2_o)) * 100.0
+
+    feats = [p1_c, pn_c, p2_c, diff1, diffn, diff2, p1_c - p2_c]
+    mean = params["mean"]
+    std = params["std"]
+    W = params["W"]
+    b = params["b"]
+
+    xn = [(feats[i] - mean[i]) / std[i] for i in range(len(feats))]
+    logits = [
+        sum(xn[i] * W[i][k] for i in range(len(feats))) + b[k]
+        for k in range(3)
+    ]
+    max_l = max(logits)
+    exps = [math.exp(l - max_l) for l in logits]
+    s = sum(exps)
+    probs = [e / s for e in exps]
+    return {
+        "prob_1": round(probs[0] * 100.0, 1),
+        "prob_n": round(probs[1] * 100.0, 1),
+        "prob_2": round(probs[2] * 100.0, 1),
+        "diff1": diff1,
+        "diffn": diffn,
+        "diff2": diff2,
+    }
+
+
 def extraire_cotes_1n2(event):
     home = event.get("home_team")
     away = event.get("away_team")
@@ -66,7 +76,6 @@ def extraire_cotes_1n2(event):
     if not bookmakers:
         return None
 
-    # Priorité à Pinnacle si présent, sinon premier bookmaker disponible
     bm = next((b for b in bookmakers if b.get("key") == "pinnacle"), bookmakers[0])
     h2h = next((m for m in bm.get("markets", []) if m.get("key") == "h2h"), None)
     if not h2h:
@@ -92,15 +101,15 @@ def main():
     if not API_KEY:
         raise RuntimeError("Variable d'environnement ODDS_API_KEY manquante.")
 
-    modele = charger_json(MODEL_FILE, [])
-    if not modele:
-        raise RuntimeError(f"{MODEL_FILE} est vide ou introuvable.")
+    payload = charger_json(MODEL_FILE, {})
+    params_continu = payload.get("modele_continu") if isinstance(payload, dict) else None
+    if not params_continu:
+        raise RuntimeError(f"{MODEL_FILE} ne contient pas 'modele_continu'. Lancez d'abord generer_modele.py.")
 
     etat = charger_json(ETAT_FILE, {})
     now = datetime.now(timezone.utc)
     horizon_max = now + timedelta(hours=24)
 
-    # 1. Purge automatique des matchs déjà commencés (empreinte disque minimale)
     etat_nettoye = {}
     for mid, info in etat.items():
         try:
@@ -111,7 +120,6 @@ def main():
             pass
     etat = etat_nettoye
 
-    # 2. Récupération des matchs à venir sur les 5 ligues
     evenements = []
     for sport in SPORTS:
         url = f"https://api.the-odds-api.com/v4/sports/{sport}/odds/"
@@ -129,7 +137,6 @@ def main():
         else:
             print(f"Avertissement API ({sport}) : HTTP {resp.status_code}")
 
-    # 3. Mise à jour des 3 états par match (open, prev, last) et détection d'anomalies
     candidats = []
     for ev in evenements:
         mid = ev["id"]
@@ -156,22 +163,20 @@ def main():
             etat[mid]["updated_at"] = now.isoformat()
 
         rec = etat[mid]
-        o = rec["open"]
-        p = rec["prev"]
-        l = rec["last"]
+        o, p, l = rec["open"], rec["prev"], rec["last"]
 
-        # Variations globales depuis l'ouverture (en pts de probabilité implicite)
-        diff1 = ((1 / l["1"]) - (1 / o["1"])) * 100
-        diffn = ((1 / l["N"]) - (1 / o["N"])) * 100
-        diff2 = ((1 / l["2"]) - (1 / o["2"])) * 100
+        pred = predire_probas_continues(o["1"], o["N"], o["2"], l["1"], l["N"], l["2"], params_continu)
 
-        # Variations récentes (entre le relevé précédent et l'actuel)
         choc1 = ((1 / l["1"]) - (1 / p["1"])) * 100
         chocn = ((1 / l["N"]) - (1 / p["N"])) * 100
         choc2 = ((1 / l["2"]) - (1 / p["2"])) * 100
 
         anomalies = []
-        for label, d_glob, d_rapide in [("1", diff1, choc1), ("N", diffn, chocn), ("2", diff2, choc2)]:
+        for label, d_glob, d_rapide in [
+            ("1", pred["diff1"], choc1),
+            ("N", pred["diffn"], chocn),
+            ("2", pred["diff2"], choc2),
+        ]:
             if abs(d_glob) >= SEUIL_VARIATION_ANORMALE:
                 sens = "Forte baisse cote" if d_glob > 0 else "Forte hausse cote"
                 anomalies.append(f"{label}: {sens} ({d_glob:+.1f} pts)")
@@ -179,31 +184,16 @@ def main():
                 sens = "Choc baisse récent" if d_rapide > 0 else "Choc hausse récent"
                 anomalies.append(f"{label}: {sens} ({d_rapide:+.1f} pts)")
 
-        tranche = cat_tranche(l["1"])
-        amp1 = cat_amp(diff1)
-        amp2 = cat_amp(diff2)
-
-        profil = next(
-            (m for m in modele if m["Tranche_1"] == tranche and m["Amp_1"] == amp1 and m["Amp_2"] == amp2),
-            None,
-        )
-        if not profil or profil["matchs"] < MIN_MATCHS_HISTORIQUES:
-            continue
-
-        # Évaluer chacune des 3 issues (1, N, 2) pour ce match
         issues = [
-            ("Victoire 1", profil["prob_1"], l["1"], diff1),
-            ("Match Nul", profil["prob_n"], l["N"], diffn),
-            ("Victoire 2", profil["prob_2"], l["2"], diff2),
+            ("Victoire 1", pred["prob_1"], l["1"], o["1"], pred["diff1"], SEUIL_PROBA_1_OU_2),
+            ("Match Nul", pred["prob_n"], l["N"], o["N"], pred["diffn"], SEUIL_PROBA_NUL),
+            ("Victoire 2", pred["prob_2"], l["2"], o["2"], pred["diff2"], SEUIL_PROBA_1_OU_2),
         ]
 
-        for nom_issue, prob_hist, cote_act, diff_issue in issues:
-            ev_val = (prob_hist / 100.0) * cote_act - 1.0
-            # Score combinant Value (EV), probabilité historique et confiance d'échantillon
-            confiance = min(profil["matchs"] / 100.0, 1.0)
-            score = ev_val * 100 * confiance
-
-            if ev_val > 0 and prob_hist >= 40.0:
+        for nom_issue, prob_est, cote_act, cote_ouv, diff_pts, seuil_p in issues:
+            ev_pct = ((prob_est / 100.0) * cote_act - 1.0) * 100.0
+            if ev_pct >= SEUIL_EV_MIN_PCT and prob_est >= seuil_p:
+                score = ev_pct * (prob_est / 50.0)
                 candidats.append({
                     "match": rec["match"],
                     "ligue": rec["sport"],
@@ -211,17 +201,16 @@ def main():
                     "minutes_avant_match": round(minutes_avant),
                     "pari_conseille": nom_issue,
                     "cote_actuelle": cote_act,
-                    "cote_ouverture": o["1"] if nom_issue == "Victoire 1" else (o["N"] if nom_issue == "Match Nul" else o["2"]),
-                    "prob_historique": prob_hist,
-                    "ev_pct": round(ev_val * 100, 1),
-                    "matchs_historiques": profil["matchs"],
-                    "profil": f"{tranche} | 1:{amp1} | 2:{amp2}",
+                    "cote_ouverture": cote_ouv,
+                    "prob_historique": prob_est,
+                    "ev_pct": round(ev_pct, 1),
+                    "variation_pts": round(diff_pts, 1),
+                    "profil": f"Modèle continu (1:{pred['prob_1']}% | N:{pred['prob_n']}% | 2:{pred['prob_2']}%)",
                     "variation_anormale": len(anomalies) > 0,
                     "details_anomalies": anomalies,
                     "score": round(score, 2),
                 })
 
-    # Tri par score décroissant et sélection du Top 5 (un seul pari max par match)
     candidats.sort(key=lambda x: x["score"], reverse=True)
     top5 = []
     matchs_vus = set()
@@ -239,6 +228,7 @@ def main():
         json.dump({
             "genere_le_utc": now.isoformat(),
             "nb_matchs_suivis": len(etat),
+            "backtest": payload.get("backtest", {}),
             "top5": top5,
         }, f, ensure_ascii=False, indent=2)
 

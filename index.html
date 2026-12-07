@@ -32,6 +32,7 @@
     .pick-meta { font-size: 0.85rem; color: #4b5563; margin-top: 6px; line-height: 1.5; }
     .anom-list { margin-top: 6px; font-size: 0.82rem; color: #991b1b; font-weight: 600; }
     .muted { font-size: 0.82rem; color: #6b7280; }
+    .bt-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; color: #334155; margin-bottom: 14px; }
   </style>
 </head>
 <body>
@@ -74,7 +75,7 @@
   </div>
 
   <script>
-    let modele = [];
+    let payloadModele = null;
     let erreurChargement = false;
 
     function ouvrirOnglet(sectionId, btn) {
@@ -84,12 +85,12 @@
       btn.classList.add('active');
     }
 
-    fetch('model_data.json')
+    fetch('model_data.json?t=' + Date.now())
       .then(r => {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
-      .then(data => { modele = data; })
+      .then(data => { payloadModele = data; })
       .catch(() => { erreurChargement = true; });
 
     fetch('top5.json?t=' + Date.now())
@@ -107,9 +108,14 @@
       const container = document.getElementById('top5-contenu');
       const picks = data.top5 || [];
       const maj = data.genere_le_utc ? new Date(data.genere_le_utc).toLocaleString('fr-FR') : 'inconnue';
+      const bt = data.backtest || {};
+
+      const btHtml = bt.matchs_test
+        ? `<div class="bt-box"><strong>Backtest (2023+) :</strong> ${bt.paris_simules_ev_2pct} paris simulés • ROI : <strong>${bt.roi_simule_pct > 0 ? '+' : ''}${bt.roi_simule_pct}%</strong> • Log-Loss modèle : ${bt.log_loss_modele} (marché : ${bt.log_loss_marche})</div>`
+        : '';
 
       if (!picks.length) {
-        container.innerHTML = `<p class="muted">Aucune opportunité à value positive détectée actuellement (${data.nb_matchs_suivis || 0} matchs suivis — mis à jour le ${maj}).</p>`;
+        container.innerHTML = `${btHtml}<p class="muted">Aucune opportunité à value positive détectée actuellement (${data.nb_matchs_suivis || 0} matchs suivis — mis à jour le ${maj}).</p>`;
         return;
       }
 
@@ -136,8 +142,8 @@
             </div>
             <div class="pick-meta">
               <strong>${p.ligue}</strong> • Coup d'envoi : ${heureMatch} (dans ${p.minutes_avant_match} min)<br>
-              Ouverture : ${p.cote_ouverture} → Actuelle : ${p.cote_actuelle} | Proba hist. : <strong>${p.prob_historique}%</strong> (${p.matchs_historiques} matchs)<br>
-              Profil : ${p.profil}
+              Ouverture : ${p.cote_ouverture} → Actuelle : ${p.cote_actuelle} | Proba modèle : <strong>${p.prob_historique}%</strong><br>
+              ${p.profil}
             </div>
             ${detailsAnom}
           </div>
@@ -145,72 +151,70 @@
       }).join('');
 
       container.innerHTML = `
+        ${btHtml}
         <p class="muted">Dernière mise à jour : ${maj} (${data.nb_matchs_suivis || 0} matchs suivis)</p>
         ${itemsHtml}
       `;
     }
 
-    function catAmp(diff) {
-      if (diff >= 3.0) return "Forte Baisse";
-      if (diff > 0.5) return "Légère Baisse";
-      if (diff <= -3.0) return "Forte Hausse";
-      if (diff < -0.5) return "Légère Hausse";
-      return "Stable";
-    }
+    function predireContinu(o1, on, o2, c1, cn, c2, params) {
+      const inv1 = 1 / c1, invn = 1 / cn, inv2 = 1 / c2;
+      const somme = inv1 + invn + inv2;
+      const p1_c = inv1 / somme, pn_c = invn / somme, p2_c = inv2 / somme;
 
-    function catTranche(cote) {
-      if (cote < 1.50) return "1.00-1.50";
-      if (cote < 2.00) return "1.50-2.00";
-      if (cote < 2.80) return "2.00-2.80";
-      if (cote < 4.00) return "2.80-4.00";
-      return "4.00+";
+      const diff1 = ((1 / c1) - (1 / o1)) * 100;
+      const diffn = ((1 / cn) - (1 / on)) * 100;
+      const diff2 = ((1 / c2) - (1 / o2)) * 100;
+
+      const feats = [p1_c, pn_c, p2_c, diff1, diffn, diff2, p1_c - p2_c];
+      const xn = feats.map((v, i) => (v - params.mean[i]) / params.std[i]);
+      const logits = [0, 1, 2].map(k =>
+        xn.reduce((acc, v, i) => acc + v * params.W[i][k], 0) + params.b[k]
+      );
+      const maxL = Math.max(...logits);
+      const exps = logits.map(l => Math.exp(l - maxL));
+      const s = exps.reduce((a, b) => a + b, 0);
+      return {
+        prob_1: ((exps[0] / s) * 100).toFixed(1),
+        prob_n: ((exps[1] / s) * 100).toFixed(1),
+        prob_2: ((exps[2] / s) * 100).toFixed(1),
+        diff1, diffn, diff2
+      };
     }
 
     function analyser() {
       const box = document.getElementById('resultat');
       box.style.display = 'block';
 
-      if (erreurChargement || !modele.length) {
-        box.innerHTML = `<p class="err">Impossible de charger model_data.json. Vérifiez que le fichier est bien présent à côté de index.html (via un serveur web ou GitHub Pages).</p>`;
+      if (erreurChargement || !payloadModele || !payloadModele.modele_continu) {
+        box.innerHTML = `<p class="err">Impossible de charger model_data.json (modèle continu). Lancez d'abord le workflow de mise à jour du modèle.</p>`;
         return;
       }
 
       const o1 = parseFloat(document.getElementById('o1').value);
+      const on = parseFloat(document.getElementById('on').value);
       const o2 = parseFloat(document.getElementById('o2').value);
       const c1 = parseFloat(document.getElementById('c1').value);
+      const cn = parseFloat(document.getElementById('cn').value);
       const c2 = parseFloat(document.getElementById('c2').value);
 
-      if (!o1 || !o2 || !c1 || !c2 || o1 <= 1 || o2 <= 1 || c1 <= 1 || c2 <= 1) {
-        box.innerHTML = `<p class="err">Veuillez saisir des cotes valides (supérieures à 1.00) pour les issues 1 et 2.</p>`;
+      if (!o1 || !on || !o2 || !c1 || !cn || !c2 || o1 <= 1 || on <= 1 || o2 <= 1 || c1 <= 1 || cn <= 1 || c2 <= 1) {
+        box.innerHTML = `<p class="err">Veuillez saisir des cotes valides (> 1.00) pour les 3 issues (1, N, 2) à l'ouverture et actuelles.</p>`;
         return;
       }
 
-      const diff1 = ((1 / c1) - (1 / o1)) * 100;
-      const diff2 = ((1 / c2) - (1 / o2)) * 100;
-
-      const tranche = catTranche(c1);
-      const amp1 = catAmp(diff1);
-      const amp2 = catAmp(diff2);
-
-      const profil = modele.find(m => m.Tranche_1 === tranche && m.Amp_1 === amp1 && m.Amp_2 === amp2);
-
-      if (!profil) {
-        box.innerHTML = `<p>Aucune donnée historique suffisante pour ce profil (${tranche} | 1: ${amp1} | 2: ${amp2}).</p>`;
-        return;
-      }
-
-      const alerteEchantillon = profil.matchs < 30
-        ? `<div class="warn">Échantillon faible (${profil.matchs} matchs) : interpréter avec prudence.</div>`
-        : '';
+      const res = predireContinu(o1, on, o2, c1, cn, c2, payloadModele.modele_continu);
+      const ev1 = ((res.prob_1 / 100) * c1 - 1) * 100;
+      const evn = ((res.prob_n / 100) * cn - 1) * 100;
+      const ev2 = ((res.prob_2 / 100) * c2 - 1) * 100;
 
       box.innerHTML = `
-        <h3>Profil détecté (${profil.matchs} matchs historiques)</h3>
-        ${alerteEchantillon}
-        <p><strong>Tranche cote 1 :</strong> ${tranche} | <strong>Cote 1 :</strong> ${amp1} (${diff1 > 0 ? '+' : ''}${diff1.toFixed(1)} pts) | <strong>Cote 2 :</strong> ${amp2} (${diff2 > 0 ? '+' : ''}${diff2.toFixed(1)} pts)</p>
+        <h3>Prédiction du Modèle Continu (${payloadModele.nb_matchs_total || ''} matchs)</h3>
+        <p><strong>Variations :</strong> 1 (${res.diff1 >= 0 ? '+' : ''}${res.diff1.toFixed(1)} pts) | N (${res.diffn >= 0 ? '+' : ''}${res.diffn.toFixed(1)} pts) | 2 (${res.diff2 >= 0 ? '+' : ''}${res.diff2.toFixed(1)} pts)</p>
         <div class="res-box">
-          <div class="stat"><span>Victoire 1</span><strong>${profil.prob_1}%</strong><small>Cote moy: ${profil.cote_1}</small></div>
-          <div class="stat"><span>Match Nul</span><strong>${profil.prob_n}%</strong><small>Cote moy: ${profil.cote_n}</small></div>
-          <div class="stat"><span>Victoire 2</span><strong>${profil.prob_2}%</strong><small>Cote moy: ${profil.cote_2}</small></div>
+          <div class="stat"><span>Victoire 1</span><strong>${res.prob_1}%</strong><small>EV : ${ev1 >= 0 ? '+' : ''}${ev1.toFixed(1)}%</small></div>
+          <div class="stat"><span>Match Nul</span><strong>${res.prob_n}%</strong><small>EV : ${evn >= 0 ? '+' : ''}${evn.toFixed(1)}%</small></div>
+          <div class="stat"><span>Victoire 2</span><strong>${res.prob_2}%</strong><small>EV : ${ev2 >= 0 ? '+' : ''}${ev2.toFixed(1)}%</small></div>
         </div>
       `;
     }
