@@ -1,8 +1,6 @@
 name: Top 5 Pronostics du Jour
 on:
-  schedule:
-    # Exécution toutes les 30 minutes (capture les variations et les matchs avant coup d'envoi)
-    - cron: '*/30 * * * *'
+  # Déclenchement uniquement manuel pour préserver les crédits API
   workflow_dispatch:
 
 permissions:
